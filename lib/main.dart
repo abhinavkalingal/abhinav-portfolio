@@ -20,13 +20,15 @@ import 'features/portfolio/domain/usecases/get_projects.dart';
 import 'features/portfolio/domain/usecases/get_skills.dart';
 import 'features/portfolio/presentation/providers/portfolio_provider.dart';
 
+import 'firebase_options.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Note: Firebase requires platform-specific configuration (google-services.json etc.)
-  // We keep it commented out or handled safely for the initial transition.
   try {
-    // await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   } catch (e) {
     debugPrint("Firebase initialization error: $e");
   }

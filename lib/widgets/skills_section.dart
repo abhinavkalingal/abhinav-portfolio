@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../features/portfolio/presentation/providers/portfolio_provider.dart';
+import '../features/portfolio/domain/entities/skill_entity.dart';
 
 class SkillsSection extends StatefulWidget {
   final bool isDarkMode;
@@ -11,130 +14,38 @@ class SkillsSection extends StatefulWidget {
 
 class _SkillsSectionState extends State<SkillsSection>
     with TickerProviderStateMixin {
-  late List<AnimationController> _controllers;
-  late List<Animation<double>> _animations;
-
-  final List<Map<String, dynamic>> categories = [
-    {
-      'title': 'Development',
-      'skills': [
-        {
-          'name': 'Flutter',
-          'level': 0.95,
-          'icon': Icons.flutter_dash,
-          'color': Color(0xFF02569B),
-        },
-        {
-          'name': 'Dart',
-          'level': 0.90,
-          'icon': Icons.code,
-          'color': Color(0xFF00B4AB),
-        },
-        {
-          'name': 'Provider/Riverpod',
-          'level': 0.85,
-          'icon': Icons.layers,
-          'color': Color(0xFF3B82F6),
-        },
-        {
-          'name': 'BLoC Pattern',
-          'level': 0.80,
-          'icon': Icons.settings_input_component,
-          'color': Color(0xFF536DFE),
-        },
-      ],
-    },
-    {
-      'title': 'Backend & Tools',
-      'skills': [
-        {
-          'name': 'Firebase',
-          'level': 0.88,
-          'icon': Icons.local_fire_department,
-          'color': Color(0xFFFFA000),
-        },
-        {
-          'name': 'REST APIs',
-          'level': 0.85,
-          'icon': Icons.api,
-          'color': Color(0xFF4CAF50),
-        },
-        {
-          'name': 'Git & GitHub',
-          'level': 0.92,
-          'icon': Icons.terminal,
-          'color': Color(0xFF6E5494),
-        },
-        {
-          'name': 'App Deployment',
-          'level': 0.75,
-          'icon': Icons.cloud_upload,
-          'color': Color(0xFF2196F3),
-        },
-      ],
-    },
-    {
-      'title': 'Design & Others',
-      'skills': [
-        {
-          'name': 'UI/UX Design',
-          'level': 0.80,
-          'icon': Icons.design_services,
-          'color': Color(0xFFE91E63),
-        },
-        {
-          'name': 'Figma',
-          'level': 0.75,
-          'icon': Icons.draw,
-          'color': Color(0xFFF24E1E),
-        },
-        {
-          'name': 'Responsive Design',
-          'level': 0.90,
-          'icon': Icons.devices_other,
-          'color': Color(0xFF673AB7),
-        },
-        {
-          'name': 'Clean Architecture',
-          'level': 0.85,
-          'icon': Icons.architecture,
-          'color': Color(0xFF607D8B),
-        },
-      ],
-    },
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _controllers = List.generate(
-      categories.length * 4,
-      (index) => AnimationController(
-        duration: const Duration(milliseconds: 1000),
-        vsync: this,
-      ),
-    );
-
-    _animations = _controllers
-        .map((c) => CurvedAnimation(parent: c, curve: Curves.easeOutQuart))
-        .toList();
-
-    _startAnimations();
-  }
-
-  void _startAnimations() async {
-    for (int i = 0; i < _controllers.length; i++) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (mounted) _controllers[i].forward();
-    }
-  }
+  late Map<String, AnimationController> _controllers = {};
+  late Map<String, Animation<double>> _animations = {};
 
   @override
   void dispose() {
-    for (var c in _controllers) {
+    for (var c in _controllers.values) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _updateAnimations(List<SkillCategoryEntity> categories) {
+    for (var category in categories) {
+      for (var skill in category.skills) {
+        final key = '${category.title}_${skill.name}';
+        if (!_controllers.containsKey(key)) {
+          final controller = AnimationController(
+            duration: const Duration(milliseconds: 1000),
+            vsync: this,
+          );
+          _controllers[key] = controller;
+          _animations[key] = CurvedAnimation(
+            parent: controller,
+            curve: Curves.easeOutQuart,
+          );
+
+          Future.delayed(const Duration(milliseconds: 200), () {
+            if (mounted) controller.forward();
+          });
+        }
+      }
+    }
   }
 
   @override
@@ -142,22 +53,36 @@ class _SkillsSectionState extends State<SkillsSection>
     final size = MediaQuery.of(context).size;
     final isMobile = size.width < 1024;
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 24 : 80,
-        vertical: isMobile ? 80 : 120,
-      ),
-      color: widget.isDarkMode
-          ? AppTheme.darkBackground
-          : AppTheme.lightBackground,
-      child: Column(
-        children: [
-          _buildHeader(),
-          const SizedBox(height: 80),
-          if (isMobile) _buildMobileLayout() else _buildDesktopLayout(),
-        ],
-      ),
+    return Consumer<PortfolioProvider>(
+      builder: (context, provider, child) {
+        if (provider.isLoading && provider.skillCategories.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final categories = provider.skillCategories;
+        _updateAnimations(categories);
+
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 24 : 80,
+            vertical: isMobile ? 80 : 120,
+          ),
+          color: widget.isDarkMode
+              ? AppTheme.darkBackground
+              : AppTheme.lightBackground,
+          child: Column(
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 80),
+              if (categories.isEmpty && !provider.isLoading)
+                const Text("No skills found.")
+              else
+                _buildLayout(isMobile, categories),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -200,18 +125,16 @@ class _SkillsSectionState extends State<SkillsSection>
     );
   }
 
-  Widget _buildDesktopLayout() {
+  Widget _buildLayout(bool isMobile, List<SkillCategoryEntity> categories) {
     return Column(
-      children: categories.asMap().entries.map((entry) {
-        int catIndex = entry.key;
-        var category = entry.value;
+      children: categories.map((category) {
         return Padding(
           padding: const EdgeInsets.only(bottom: 60),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                category['title'],
+                category.title,
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -222,18 +145,19 @@ class _SkillsSectionState extends State<SkillsSection>
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: isMobile ? 1 : 2,
                   crossAxisSpacing: 30,
                   mainAxisSpacing: 30,
-                  childAspectRatio: 2.8,
+                  childAspectRatio: isMobile ? 2.5 : 2.8,
                 ),
-                itemCount: (category['skills'] as List).length,
+                itemCount: category.skills.length,
                 itemBuilder: (context, index) {
-                  int skillIndex = catIndex * 4 + index;
+                  final skill = category.skills[index];
+                  final key = '${category.title}_${skill.name}';
                   return _SkillCard(
-                    skill: category['skills'][index],
-                    animation: _animations[skillIndex],
+                    skill: skill,
+                    animation: _animations[key] ?? AlwaysStoppedAnimation(1.0),
                     isDarkMode: widget.isDarkMode,
                   );
                 },
@@ -244,46 +168,10 @@ class _SkillsSectionState extends State<SkillsSection>
       }).toList(),
     );
   }
-
-  Widget _buildMobileLayout() {
-    return Column(
-      children: categories.asMap().entries.map((entry) {
-        int catIndex = entry.key;
-        var category = entry.value;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20, top: 20),
-              child: Text(
-                category['title'],
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            ...(category['skills'] as List).asMap().entries.map((skillEntry) {
-              int index = skillEntry.key;
-              int skillIndex = catIndex * 4 + index;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: _SkillCard(
-                  skill: skillEntry.value,
-                  animation: _animations[skillIndex],
-                  isDarkMode: widget.isDarkMode,
-                ),
-              );
-            }).toList(),
-          ],
-        );
-      }).toList(),
-    );
-  }
 }
 
 class _SkillCard extends StatefulWidget {
-  final Map<String, dynamic> skill;
+  final SkillEntity skill;
   final Animation<double> animation;
   final bool isDarkMode;
 
@@ -300,9 +188,32 @@ class _SkillCard extends StatefulWidget {
 class _SkillCardState extends State<_SkillCard> {
   bool _isHovered = false;
 
+  IconData _getIcon(String iconName) {
+    switch (iconName.toLowerCase()) {
+      case 'flutter':
+        return Icons.flutter_dash;
+      case 'dart':
+        return Icons.code;
+      case 'firebase':
+        return Icons.local_fire_department;
+      case 'api':
+        return Icons.api;
+      case 'git':
+        return Icons.terminal;
+      case 'design':
+        return Icons.design_services;
+      case 'architecture':
+        return Icons.architecture;
+      default:
+        return Icons.bolt;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Color accentColor = widget.skill['color'];
+    final Color accentColor = Color(
+      int.parse(widget.skill.colorHex.replaceFirst('0x', 'FF'), radix: 16),
+    );
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -355,7 +266,7 @@ class _SkillCardState extends State<_SkillCard> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Icon(
-                            widget.skill['icon'],
+                            _getIcon(widget.skill.iconName),
                             color: accentColor,
                             size: 28,
                           ),
@@ -366,7 +277,7 @@ class _SkillCardState extends State<_SkillCard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                widget.skill['name'],
+                                widget.skill.name,
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -380,7 +291,7 @@ class _SkillCardState extends State<_SkillCard> {
                         ),
                         const SizedBox(width: 15),
                         Text(
-                          '${(widget.skill['level'] * 100).toInt()}%',
+                          '${(widget.skill.level * 100).toInt()}%',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
@@ -416,7 +327,7 @@ class _SkillCardState extends State<_SkillCard> {
               ),
             ),
             FractionallySizedBox(
-              widthFactor: widget.animation.value * widget.skill['level'],
+              widthFactor: widget.animation.value * widget.skill.level,
               child: Container(
                 height: 6,
                 decoration: BoxDecoration(

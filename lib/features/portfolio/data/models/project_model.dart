@@ -6,6 +6,7 @@ class ProjectModel extends ProjectEntity {
     required super.description,
     required super.techStack,
     required super.githubLink,
+    super.imageUrl,
   });
 
   factory ProjectModel.fromFirestore(Map<String, dynamic> json) {
@@ -14,6 +15,7 @@ class ProjectModel extends ProjectEntity {
       description: json['description'] ?? '',
       techStack: json['techStack'] ?? '',
       githubLink: json['githubLink'] ?? '',
+      imageUrl: json['imageUrl'],
     );
   }
 
@@ -23,6 +25,7 @@ class ProjectModel extends ProjectEntity {
       'description': description,
       'techStack': techStack,
       'githubLink': githubLink,
+      'imageUrl': imageUrl,
     };
   }
 }

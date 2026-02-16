@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart'; // Added
 import '../theme.dart';
+import '../features/portfolio/presentation/providers/portfolio_provider.dart';
+import '../features/portfolio/domain/entities/project_entity.dart';
 
 // Projects Section - Showcase portfolio projects
 class ProjectsSection extends StatelessWidget {
@@ -13,23 +17,38 @@ class ProjectsSection extends StatelessWidget {
     final size = MediaQuery.of(context).size;
     final isMobile = size.width < 768;
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 20 : 60,
-        vertical: isMobile ? 60 : 100,
-      ),
-      color: isDarkMode ? AppTheme.darkBackground : AppTheme.lightBackground,
-      child: Column(
-        children: [
-          // Section Title
-          _buildSectionTitle(),
-          const SizedBox(height: 60),
+    return Consumer<PortfolioProvider>(
+      builder: (context, provider, child) {
+        if (provider.isLoading && provider.projects.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-          // Projects Grid
-          _buildProjectsGrid(isMobile),
-        ],
-      ),
+        final projects = provider.projects;
+
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 20 : 60,
+            vertical: isMobile ? 60 : 100,
+          ),
+          color: isDarkMode
+              ? AppTheme.darkBackground
+              : AppTheme.lightBackground,
+          child: Column(
+            children: [
+              // Section Title
+              _buildSectionTitle(),
+              const SizedBox(height: 60),
+
+              // Projects Grid
+              if (projects.isEmpty && !provider.isLoading)
+                const Text("No projects found.")
+              else
+                _buildProjectsGrid(isMobile, projects),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -64,7 +83,7 @@ class ProjectsSection extends StatelessWidget {
   }
 
   // Projects Grid
-  Widget _buildProjectsGrid(bool isMobile) {
+  Widget _buildProjectsGrid(bool isMobile, List<ProjectEntity> projects) {
     return LayoutBuilder(
       builder: (context, constraints) {
         int crossAxisCount;
@@ -87,10 +106,10 @@ class ProjectsSection extends StatelessWidget {
             mainAxisSpacing: 30,
             childAspectRatio: isMobile ? 0.85 : 0.8,
           ),
-          itemCount: AppConstants.projects.length,
+          itemCount: projects.length,
           itemBuilder: (context, index) {
             return _ProjectCardWidget(
-              project: AppConstants.projects[index],
+              project: projects[index],
               isDarkMode: isDarkMode,
             );
           },
@@ -101,7 +120,7 @@ class ProjectsSection extends StatelessWidget {
 }
 
 class _ProjectCardWidget extends StatefulWidget {
-  final Map<String, dynamic> project;
+  final ProjectEntity project;
   final bool isDarkMode;
 
   const _ProjectCardWidget({required this.project, required this.isDarkMode});
@@ -114,9 +133,10 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
   bool _isHovered = false;
 
   void _launchURL(String? url) async {
-    if (url == null) return;
-    if (!await launchUrl(Uri.parse(url))) {
-      throw 'Could not launch $url';
+    if (url == null || url.isEmpty) return;
+    final uri = Uri.parse(url);
+    if (!await launchUrl(uri)) {
+      debugPrint('Could not launch $url');
     }
   }
 
@@ -169,7 +189,7 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.project['title'],
+                          widget.project.title,
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -182,10 +202,10 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
                         const SizedBox(height: 12),
                         Expanded(
                           child: Text(
-                            widget.project['description'],
+                            widget.project.description,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 15,
                               height: 1.6,
                               color: AppTheme.textGrey,
@@ -193,7 +213,7 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        _buildTechStack(widget.project['techStack'] as String),
+                        _buildTechStack(widget.project.techStack),
                         const SizedBox(height: 20),
                         _buildActionButtons(),
                       ],
@@ -215,8 +235,15 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(color: AppTheme.primaryBlue.withOpacity(0.1)),
-        child: widget.project['image'] != null
-            ? Image.asset(widget.project['image'], fit: BoxFit.cover)
+        child: widget.project.imageUrl != null
+            ? CachedNetworkImage(
+                imageUrl: widget.project.imageUrl!,
+                fit: BoxFit.cover,
+                placeholder: (context, url) =>
+                    const Center(child: CircularProgressIndicator()),
+                errorWidget: (context, url, error) =>
+                    const Center(child: Icon(Icons.error)),
+              )
             : Center(
                 child: Icon(
                   Icons.image_outlined,
@@ -245,10 +272,14 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
   }
 
   Widget _buildTechStack(String techStack) {
+    if (techStack.isEmpty) return const SizedBox();
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: techStack.split(', ').map((t) => _buildTechBadge(t)).toList(),
+      children: techStack
+          .split(',')
+          .map((t) => _buildTechBadge(t.trim()))
+          .toList(),
     );
   }
 
@@ -277,9 +308,8 @@ class _ProjectCardWidgetState extends State<_ProjectCardWidget> {
         _buildActionButton(
           'GitHub',
           Icons.code,
-          () => _launchURL(widget.project['githubLink']),
+          () => _launchURL(widget.project.githubLink),
         ),
-        // Add Live Demo button logic if needed
       ],
     );
   }

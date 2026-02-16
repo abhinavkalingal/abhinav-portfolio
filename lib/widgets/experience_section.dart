@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../theme.dart';
+import '../features/portfolio/presentation/providers/portfolio_provider.dart';
+import '../features/portfolio/domain/entities/experience_entity.dart';
 
 class ExperienceSection extends StatelessWidget {
   final bool isDarkMode;
@@ -11,20 +14,35 @@ class ExperienceSection extends StatelessWidget {
     final size = MediaQuery.of(context).size;
     final isMobile = size.width < 768;
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 24 : 80,
-        vertical: isMobile ? 80 : 120,
-      ),
-      color: isDarkMode ? AppTheme.darkBackground : AppTheme.lightBackground,
-      child: Column(
-        children: [
-          _buildHeader(),
-          const SizedBox(height: 80),
-          _buildTimeline(isMobile),
-        ],
-      ),
+    return Consumer<PortfolioProvider>(
+      builder: (context, provider, child) {
+        if (provider.isLoading && provider.experiences.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final experiences = provider.experiences;
+
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 24 : 80,
+            vertical: isMobile ? 80 : 120,
+          ),
+          color: isDarkMode
+              ? AppTheme.darkBackground
+              : AppTheme.lightBackground,
+          child: Column(
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 80),
+              if (experiences.isEmpty && !provider.isLoading)
+                const Text("No experience listed.")
+              else
+                _buildTimeline(isMobile, experiences),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -57,13 +75,14 @@ class ExperienceSection extends StatelessWidget {
     );
   }
 
-  Widget _buildTimeline(bool isMobile) {
+  Widget _buildTimeline(bool isMobile, List<ExperienceEntity> experiences) {
     return Column(
-      children: AppConstants.experiences.map((exp) {
-        final index = AppConstants.experiences.indexOf(exp);
+      children: experiences.asMap().entries.map((entry) {
+        final index = entry.key;
+        final exp = entry.value;
         return _ExperienceItem(
           experience: exp,
-          isLast: index == AppConstants.experiences.length - 1,
+          isLast: index == experiences.length - 1,
           isMobile: isMobile,
           isDarkMode: isDarkMode,
         );
@@ -73,7 +92,7 @@ class ExperienceSection extends StatelessWidget {
 }
 
 class _ExperienceItem extends StatefulWidget {
-  final Map<String, dynamic> experience;
+  final ExperienceEntity experience;
   final bool isLast;
   final bool isMobile;
   final bool isDarkMode;
@@ -107,7 +126,7 @@ class _ExperienceItemState extends State<_ExperienceItem> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      widget.experience['period'],
+                      widget.experience.period,
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -116,9 +135,9 @@ class _ExperienceItemState extends State<_ExperienceItem> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      widget.experience['company'],
+                      widget.experience.company,
                       textAlign: TextAlign.right,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 16,
                         color: AppTheme.textGrey,
                         fontWeight: FontWeight.w500,
@@ -198,7 +217,7 @@ class _ExperienceItemState extends State<_ExperienceItem> {
           children: [
             if (widget.isMobile) ...[
               Text(
-                widget.experience['period'],
+                widget.experience.period,
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -208,7 +227,7 @@ class _ExperienceItemState extends State<_ExperienceItem> {
               const SizedBox(height: 5),
             ],
             Text(
-              widget.experience['role'],
+              widget.experience.role,
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
@@ -218,7 +237,7 @@ class _ExperienceItemState extends State<_ExperienceItem> {
             if (widget.isMobile) ...[
               const SizedBox(height: 5),
               Text(
-                widget.experience['company'],
+                widget.experience.company,
                 style: const TextStyle(
                   fontSize: 16,
                   color: AppTheme.textGrey,
@@ -228,15 +247,15 @@ class _ExperienceItemState extends State<_ExperienceItem> {
             ],
             const SizedBox(height: 15),
             Text(
-              widget.experience['description'],
-              style: TextStyle(
+              widget.experience.description,
+              style: const TextStyle(
                 fontSize: 16,
                 height: 1.7,
                 color: AppTheme.textGrey,
               ),
             ),
             const SizedBox(height: 25),
-            ...(widget.experience['achievements'] as List).map(
+            ...widget.experience.achievements.map(
               (achievement) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
