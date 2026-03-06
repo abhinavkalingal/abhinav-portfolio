@@ -142,11 +142,11 @@ class AboutSection extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildSimpleStat('2+', 'Years Exp'),
+              _buildSimpleStat('1+', 'Years Exp'),
               _buildVerticalDivider(),
               _buildSimpleStat('15+', 'Projects'),
               _buildVerticalDivider(),
-              _buildSimpleStat('3+', 'Awards'),
+              //_buildSimpleStat('3+', 'Awards'),
             ],
           ),
         ],
